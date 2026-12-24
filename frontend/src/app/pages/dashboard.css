@@ -1,0 +1,246 @@
+.goal {
+  padding: 1.35rem 1.5rem 1.5rem;
+  border-radius: var(--radius);
+  background: var(--night);
+  color: #f3f1ff;
+}
+:host-context([data-theme='dark']) .goal {
+  background: #1d1842;
+}
+.goal-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  margin-bottom: 1.1rem;
+}
+.goal h2 {
+  font-size: 1rem;
+  color: #c4bfe3;
+}
+.goal h2 + p {
+  margin-top: 0.35rem;
+  color: #c4bfe3;
+}
+.goal strong {
+  margin-right: 0.3rem;
+  color: #fff;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2rem);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+.pace {
+  max-width: 46ch;
+  color: #c4bfe3;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1.25rem;
+  transition: opacity 0.2s;
+}
+.board.loading {
+  opacity: 0.65;
+}
+.board > * {
+  grid-column: span var(--span);
+}
+.widget {
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.35rem 1.35rem;
+  min-width: 0;
+}
+.widget-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 42px;
+  margin-bottom: 0.6rem;
+}
+.widget-head h2 {
+  margin-right: auto;
+}
+.editing .widget {
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+.widget.off > :not(.widget-head) {
+  opacity: 0.25;
+}
+.handle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 42px;
+  margin-left: -0.6rem;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin-bottom: 1rem;
+}
+.hero strong {
+  font-size: clamp(1.9rem, 1.3rem + 2.2vw, 2.9rem);
+  font-stretch: 112%;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.legend {
+  margin-left: auto;
+  font-size: 0.88rem;
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin: 0 6px 0 10px;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.legend i.now {
+  background: var(--primary);
+}
+.table-scroll {
+  max-height: 250px;
+  overflow: auto;
+}
+
+.metrics {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.metrics > div {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.metrics > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.metrics > div:last-child {
+  padding-bottom: 0;
+}
+.metrics dt {
+  color: var(--muted);
+}
+.metrics dd:first-of-type {
+  font-size: 1.65rem;
+  font-weight: 650;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
+}
+.versus {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.top {
+  display: grid;
+  gap: 0.6rem;
+}
+.top li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.top app-garment {
+  width: 44px;
+  flex: none;
+}
+.top .truncate {
+  flex: 1;
+}
+.top small {
+  font-weight: 400;
+}
+.top .truncate small {
+  display: block;
+}
+
+.stock {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+.stock a {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.stock a:hover {
+  background: var(--hover);
+}
+.stock app-garment {
+  width: 74px;
+  margin-bottom: 0.4rem;
+}
+.stock .truncate {
+  max-width: 100%;
+  font-weight: 600;
+}
+.stock .badge {
+  margin-top: 0.35rem;
+}
+
+.private .secret {
+  filter: blur(9px);
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (max-width: 1180px) {
+  .board > * {
+    grid-column: span 12;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+  }
+  .metrics > div {
+    padding: 0;
+    border: 0;
+  }
+}
+@media (min-width: 720px) and (max-width: 1180px) {
+  .board > :is([aria-label='Mais vendidos'], [aria-label='Vendas por categoria']) {
+    grid-column: span 6;
+  }
+}
+@media (max-width: 640px) {
+  .widget {
+    padding: 0.8rem 1rem 1.1rem;
+  }
+  .legend {
+    margin-left: 0;
+    width: 100%;
+  }
+  .legend i.now {
+    margin-left: 0;
+  }
+  .stock {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 148px;
+    overflow-x: auto;
+  }
+}

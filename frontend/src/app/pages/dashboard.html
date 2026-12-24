@@ -1,0 +1,231 @@
+<div class="page">
+  <div class="page-head">
+    <h1>{{ greeting }}, {{ firstName() }}</h1>
+    <div class="row">
+      <div class="segmented" role="group" aria-label="Período">
+        @for (p of periods; track p.days) {
+          <button [attr.aria-pressed]="days() === p.days" (click)="days.set(p.days)">{{ p.label }}</button>
+        }
+      </div>
+      <button
+        class="icon-btn"
+        [attr.aria-label]="private() ? 'Mostrar valores' : 'Esconder valores'"
+        [title]="private() ? 'Mostrar valores' : 'Esconder valores'"
+        (click)="togglePrivate()"
+      >
+        <app-icon [name]="private() ? 'eye-off' : 'eye'" />
+      </button>
+      @if (editing()) {
+        <button class="btn" (click)="reset()">Restaurar</button>
+        <button class="btn primary" (click)="editing.set(false)">Concluir</button>
+      } @else {
+        <button class="btn" (click)="editing.set(true)"><app-icon name="sliders" />Personalizar</button>
+      }
+    </div>
+  </div>
+
+  @if (data(); as d) {
+    <section class="goal" [class.private]="private()" aria-label="Meta do mês">
+      <div class="goal-text">
+        <div>
+          <h2>Meta de {{ month }}</h2>
+          <p>
+            <strong class="secret"><app-count-up [value]="d.goal.current" [format]="brl" /></strong>
+            <span class="secret"> de {{ d.goal.target | brl }}</span>
+          </p>
+        </div>
+        <p class="pace">
+          @if (d.goal.current >= d.goal.target) {
+            Meta batida. <span class="secret">São {{ d.goal.current - d.goal.target | brl }} acima do objetivo.</span>
+          } @else {
+            <span class="secret">Faltam {{ d.goal.target - d.goal.current | brl }}</span> em {{ d.goal.daysLeft }}
+            {{ d.goal.daysLeft === 1 ? 'dia' : 'dias' }}. No ritmo atual, o mês fecha em
+            <span class="secret">{{ d.goal.projection | brl }}.</span>
+          }
+        </p>
+      </div>
+      <app-tape [value]="d.goal.current" [max]="d.goal.target" label="Progresso da meta" />
+    </section>
+
+    <div
+      class="board"
+      cdkDropList
+      cdkDropListOrientation="mixed"
+      [cdkDropListDisabled]="!editing()"
+      (cdkDropListDropped)="drop($event)"
+      [class.private]="private()"
+      [class.editing]="editing()"
+      [class.loading]="resource.isLoading()"
+    >
+      @for (w of visible(); track w.id; let i = $index) {
+        <section
+          class="panel widget"
+          cdkDrag
+          [class.off]="w.hidden"
+          [style.--span]="widgets[w.id].span"
+          [attr.aria-label]="widgets[w.id].title"
+        >
+          <div class="widget-head">
+            @if (editing()) {
+              <span class="handle" cdkDragHandle title="Arraste para mover"><app-icon name="grip" /></span>
+            }
+            <h2>{{ widgets[w.id].title }}</h2>
+            @if (editing()) {
+              <button class="icon-btn" aria-label="Mover para antes" [disabled]="i === 0" (click)="move(i, i - 1)">
+                <app-icon name="left" />
+              </button>
+              <button
+                class="icon-btn"
+                aria-label="Mover para depois"
+                [disabled]="i === visible().length - 1"
+                (click)="move(i, i + 1)"
+              >
+                <app-icon name="right" />
+              </button>
+              <button class="icon-btn" [attr.aria-label]="w.hidden ? 'Mostrar painel' : 'Esconder painel'" (click)="toggle(w.id)">
+                <app-icon [name]="w.hidden ? 'eye-off' : 'eye'" />
+              </button>
+            } @else if (w.id === 'revenue') {
+              <button
+                class="icon-btn"
+                [attr.aria-pressed]="asTable()"
+                [attr.aria-label]="asTable() ? 'Ver gráfico' : 'Ver em tabela'"
+                [title]="asTable() ? 'Ver gráfico' : 'Ver em tabela'"
+                (click)="asTable.set(!asTable())"
+              >
+                <app-icon name="table" />
+              </button>
+            } @else if (w.id === 'stock' && d.lowStock.length) {
+              <a class="btn quiet" routerLink="/produtos" [queryParams]="{ estoque: 'low' }">Ver todos</a>
+            }
+          </div>
+
+          @switch (w.id) {
+            @case ('revenue') {
+              <div class="hero">
+                <strong class="secret"><app-count-up [value]="d.revenue.current" [format]="brl" /></strong>
+                @let delta = change(d.revenue);
+                @if (delta !== null) {
+                  <span class="badge" [class.good]="delta >= 0" [class.danger]="delta < 0">
+                    {{ delta >= 0 ? '+' : '' }}{{ delta }}%
+                  </span>
+                }
+                <span class="legend muted">
+                  <i class="now"></i>Últimos {{ d.days }} dias <i></i>{{ d.days }} dias anteriores
+                </span>
+              </div>
+              @if (asTable()) {
+                <div class="table-scroll" tabindex="0">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th>Dia</th>
+                        <th class="right">Faturamento</th>
+                        <th class="right wide-only">Vendas</th>
+                        <th class="right wide-only">Período anterior</th>
+                      </tr>
+                    </thead>
+                    <tbody class="num">
+                      @for (day of d.series; track day.date) {
+                        <tr>
+                          <td>{{ day.date | when: 'date' }}</td>
+                          <td class="right secret">{{ day.revenue | brl }}</td>
+                          <td class="right wide-only">{{ day.sales }}</td>
+                          <td class="right wide-only secret">{{ day.previous | brl }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <app-area-chart class="secret" [data]="d.series" />
+              }
+            }
+            @case ('metrics') {
+              <dl class="metrics">
+                @for (
+                  m of [
+                    { name: 'Lucro bruto', kpi: d.profit, format: brl },
+                    { name: 'Vendas', kpi: d.salesCount, format: whole },
+                    { name: 'Ticket médio', kpi: d.averageTicket, format: brl },
+                  ];
+                  track m.name
+                ) {
+                  <div>
+                    <dt>{{ m.name }}</dt>
+                    <dd class="secret"><app-count-up [value]="m.kpi.current" [format]="m.format" /></dd>
+                    @let delta = change(m.kpi);
+                    @if (delta !== null) {
+                      <dd class="versus">
+                        <span class="badge" [class.good]="delta >= 0" [class.danger]="delta < 0">
+                          {{ delta >= 0 ? '+' : '' }}{{ delta }}%
+                        </span>
+                        <span class="muted secret">antes {{ m.format(m.kpi.previous) }}</span>
+                      </dd>
+                    }
+                  </div>
+                }
+              </dl>
+            }
+            @case ('top') {
+              <ol class="top">
+                @for (p of d.topProducts; track p.productId) {
+                  <li>
+                    <app-garment [kind]="p.garment" [color]="p.colorHex" />
+                    <span class="truncate">{{ p.description }}<small class="muted secret">{{ p.revenue | brl }}</small></span>
+                    <b class="num">{{ p.units }}<small class="muted"> un.</small></b>
+                  </li>
+                } @empty {
+                  <li class="muted">Sem vendas no período.</li>
+                }
+              </ol>
+            }
+            @case ('categories') {
+              <app-bar-list class="secret" [data]="d.categories" unit="peças" />
+            }
+            @case ('payments') {
+              <app-bar-list class="secret" [data]="d.payments" />
+            }
+            @case ('sellers') {
+              <app-bar-list class="secret" [data]="d.sellers" />
+            }
+            @case ('heatmap') {
+              <app-heatmap [data]="d.heatmap" />
+            }
+            @case ('stock') {
+              <ul class="stock">
+                @for (p of d.lowStock; track p.id) {
+                  <li>
+                    <a routerLink="/produtos" [queryParams]="{ id: p.id }">
+                      <app-garment [kind]="p.category.garment" [color]="p.color.hex" />
+                      <span class="truncate">{{ p.description }}</span>
+                      <span class="muted">Tamanho {{ p.size }}</span>
+                      <span class="badge" [class.danger]="!p.quantity" [class.warn]="p.quantity">
+                        {{ p.quantity ? 'Restam ' + p.quantity : 'Esgotado' }}
+                      </span>
+                    </a>
+                  </li>
+                } @empty {
+                  <li class="muted">Nenhum produto abaixo do mínimo.</li>
+                }
+              </ul>
+            }
+          }
+        </section>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="panel empty">
+      <app-icon name="error" [size]="30" />
+      <strong>O painel não carregou</strong>
+      {{ error() }}
+      <button class="btn" (click)="resource.reload()">Tentar de novo</button>
+    </div>
+  } @else {
+    <div class="skeleton" style="height: 142px"></div>
+    <div class="board">
+      <div class="skeleton" style="--span: 8; height: 380px"></div>
+      <div class="skeleton" style="--span: 4; height: 380px"></div>
+    </div>
+  }
+</div>

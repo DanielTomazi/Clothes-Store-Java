@@ -1,0 +1,172 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Produtos</h1>
+      @if (data(); as d) {
+        <p>{{ d.total }} {{ d.total === 1 ? 'peça cadastrada' : 'peças cadastradas' }}{{ filtered() ? ' com estes filtros' : '' }}</p>
+      }
+    </div>
+    @if (session.can('PRODUCT')) {
+      <div class="row">
+        <a class="btn" [href]="exportUrl()" download><app-icon name="download" />Exportar CSV</a>
+        <button class="btn primary" (click)="form.set({ product: null, copy: false })"><app-icon name="plus" />Novo produto</button>
+      </div>
+    }
+  </div>
+
+  <div class="row toolbar">
+    <div class="search">
+      <app-icon name="search" />
+      <input #q class="input" aria-label="Buscar produto" placeholder="Nome, marca ou código" [value]="text()" (input)="set(text, q.value)" />
+    </div>
+    <select #o class="input" aria-label="Ordenar por" [value]="sort()" (change)="set(sort, o.value)">
+      <option value="name">Nome</option>
+      <option value="recent">Mais recentes</option>
+      <option value="price">Menor preço</option>
+      <option value="-price">Maior preço</option>
+      <option value="stock">Menor estoque</option>
+    </select>
+    <div class="segmented" role="group" aria-label="Visualização">
+      <button [attr.aria-pressed]="view() === 'grid'" aria-label="Em grade" (click)="show('grid')"><app-icon name="grid" [size]="18" /></button>
+      <button [attr.aria-pressed]="view() === 'table'" aria-label="Em lista" (click)="show('table')"><app-icon name="list" [size]="18" /></button>
+    </div>
+  </div>
+
+  @if (catalog.hasValue()) {
+    @let c = catalog.value();
+    <div class="row toolbar filters">
+      <select #fc class="input" aria-label="Categoria" [value]="category()" (change)="set(category, fc.value)">
+        <option value="">Toda categoria</option>
+        @for (x of c.categories; track x.id) {
+          <option [value]="x.id">{{ x.name }}</option>
+        }
+      </select>
+      <select #fb class="input" aria-label="Marca" [value]="brand()" (change)="set(brand, fb.value)">
+        <option value="">Toda marca</option>
+        @for (x of c.brands; track x.id) {
+          <option [value]="x.id">{{ x.name }}</option>
+        }
+      </select>
+      <select #fs class="input" aria-label="Tamanho" [value]="sizeLabel()" (change)="set(sizeLabel, fs.value)">
+        <option value="">Todo tamanho</option>
+        @for (x of sizes(); track x) {
+          <option [value]="x">{{ x }}</option>
+        }
+      </select>
+      <select #ft class="input" aria-label="Estoque" [value]="stock()" (change)="set(stock, ft.value)">
+        <option value="">Todo estoque</option>
+        <option value="available">Disponível</option>
+        <option value="low">Estoque baixo</option>
+        <option value="out">Esgotado</option>
+      </select>
+      <div class="swatches" role="group" aria-label="Cor">
+        @for (x of c.colors; track x.id) {
+          <button
+            [style.background]="x.hex"
+            [title]="x.name"
+            [attr.aria-label]="x.name"
+            [attr.aria-pressed]="color() === '' + x.id"
+            (click)="set(color, color() === '' + x.id ? '' : '' + x.id)"
+          ></button>
+        }
+      </div>
+      @if (filtered()) {
+        <button class="btn quiet" (click)="clear()">Limpar filtros</button>
+      }
+    </div>
+  }
+
+  @if (data(); as d) {
+    @if (!d.items.length) {
+      <div class="panel empty">
+        <app-icon name="shirt" [size]="34" />
+        <strong>{{ filtered() ? 'Nenhum produto com estes filtros' : 'Seu catálogo está vazio' }}</strong>
+        @if (filtered()) {
+          <button class="btn" (click)="clear()">Limpar filtros</button>
+        } @else {
+          Cadastre a primeira peça para começar a vender.
+        }
+      </div>
+    } @else if (view() === 'grid') {
+      <ul class="grid" [class.loading]="resource.isLoading()">
+        @for (p of d.items; track p.id) {
+          <li>
+            <button class="card" (click)="details.set(p)">
+              <span class="stand"><app-garment [kind]="p.category.garment" [color]="p.color.hex" /></span>
+              @if (p.lowStock) {
+                <span class="badge" [class.danger]="!p.quantity" [class.warn]="p.quantity">
+                  {{ p.quantity ? 'Restam ' + p.quantity : 'Esgotado' }}
+                </span>
+              }
+              <span class="name">{{ p.description }}</span>
+              <span class="muted small">{{ p.brand.name }}, {{ p.size }}</span>
+              <strong class="num">{{ p.salePrice | brl }}</strong>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="panel" [class.loading]="resource.isLoading()">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Produto</th><th class="right">Preço</th><th>Tamanho</th><th class="right">Estoque</th><th>Categoria</th><th>Marca</th><th>Cor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of d.items; track p.id) {
+              <tr class="link" (click)="details.set(p)">
+                <td>
+                  <span class="with-picture">
+                    <app-garment [kind]="p.category.garment" [color]="p.color.hex" />
+                    <button class="row-link truncate">{{ p.description }}</button>
+                  </span>
+                </td>
+                <td class="right num main">{{ p.salePrice | brl }}</td>
+                <td>{{ p.size }}</td>
+                <td class="right num">
+                  <span class="badge" [class.danger]="!p.quantity" [class.warn]="p.quantity && p.lowStock">{{ p.quantity }}</span>
+                </td>
+                <td class="wide-only">{{ p.category.name }}</td>
+                <td class="wide-only">{{ p.brand.name }}</td>
+                <td class="wide-only">{{ p.color.name }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else if (resource.error()) {
+    <div class="panel empty">
+      <app-icon name="error" [size]="30" /><strong>Os produtos não carregaram</strong>{{ message() }}
+      <button class="btn" (click)="resource.reload()">Tentar de novo</button>
+    </div>
+  } @else {
+    <div class="skeleton" style="height: 480px"></div>
+  }
+  <app-pager [(page)]="page" [total]="data()?.total ?? 0" [size]="size" />
+</div>
+
+@if (details(); as p) {
+  <app-product-details
+    [product]="p"
+    (closed)="close()"
+    (edit)="edit(false)"
+    (copy)="edit(true)"
+    (remove)="removing.set(p)"
+    (changed)="changed($event)"
+  />
+}
+@if (form(); as f) {
+  @if (catalog.hasValue()) {
+    <app-product-form [catalog]="catalog.value()" [product]="f.product" [copy]="f.copy" (closed)="close()" (saved)="saved($event)" />
+  }
+}
+@if (removing(); as p) {
+  <app-confirm
+    [heading]="'Excluir ' + p.description + '?'"
+    text="O produto sai do catálogo e do caixa. As vendas já feitas continuam no histórico."
+    (confirmed)="remove(p)"
+    (closed)="removing.set(null)"
+  />
+}

@@ -1,0 +1,150 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Equipe</h1>
+    @if (tab() === 'people') {
+      <button class="btn primary" [disabled]="!officeList()?.length" (click)="openPerson('new')">
+        <app-icon name="user-plus" />Novo funcionário
+      </button>
+    } @else {
+      <button class="btn primary" (click)="openOffice('new')"><app-icon name="plus" />Novo cargo</button>
+    }
+  </div>
+  <div>
+    <div class="segmented" role="group" aria-label="Seção">
+      <button [attr.aria-pressed]="tab() === 'people'" (click)="tab.set('people')">Funcionários</button>
+      <button [attr.aria-pressed]="tab() === 'offices'" (click)="tab.set('offices')">Cargos e permissões</button>
+    </div>
+  </div>
+
+  @if (people.error() || offices.error()) {
+    <div class="panel empty"><app-icon name="error" [size]="30" /><strong>A equipe não carregou</strong>{{ message() }}</div>
+  } @else if (tab() === 'people') {
+    <div class="panel">
+      @if (peopleList(); as list) {
+        @if (list.length) {
+          <table class="table">
+            <thead>
+              <tr><th>Nome</th><th>Cargo</th><th>E-mail de acesso</th><th>Telefone</th><th>Admissão</th><th class="right">Salário</th></tr>
+            </thead>
+            <tbody>
+              @for (p of list; track p.id) {
+                <tr class="link" (click)="openPerson(p)">
+                  <td><button class="row-link">{{ p.name }}</button></td>
+                  <td><span class="badge">{{ p.office.name }}</span></td>
+                  <td>{{ p.email }}</td>
+                  <td class="wide-only num">{{ p.phone | mask: 'phone' }}</td>
+                  <td class="wide-only num">{{ p.admissionDate | when: 'date' }}</td>
+                  <td class="wide-only right num">{{ p.salary | brl }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="empty">
+            <app-icon name="team" [size]="34" /><strong>Nenhum funcionário ainda</strong>
+            Crie um cargo e depois cadastre a primeira pessoa.
+          </div>
+        }
+      } @else {
+        <div class="skeleton" style="height: 240px"></div>
+      }
+    </div>
+  } @else {
+    <ul class="offices">
+      @for (o of officeList(); track o.id) {
+        <li>
+          <button class="panel" (click)="openOffice(o)">
+            <strong>{{ o.name }}</strong>
+            <span class="row">
+              @for (p of permissions; track p.id) {
+                @if (o.permissions.includes(p.id)) {
+                  <span class="badge">{{ p.name }}</span>
+                }
+              }
+              @if (!o.permissions.length) {
+                <span class="muted">Só consulta produtos</span>
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+@if (editing(); as e) {
+  <app-modal #modal [heading]="e === 'new' ? 'Novo funcionário' : e.name" kind="side" (closed)="editing.set(null)">
+    <form id="person-form" class="form-grid" [formGroup]="form" (ngSubmit)="savePerson()">
+      <h3>Dados pessoais</h3>
+      <app-field label="Nome completo" [control]="form.controls.name"><input class="input" formControlName="name" autocomplete="off" /></app-field>
+      <app-field class="half" label="CPF" [control]="form.controls.cpf"><input class="input" appMask="cpf" formControlName="cpf" placeholder="000.000.000-00" /></app-field>
+      <app-field class="half" label="Nascimento" [control]="form.controls.birthDate"><input class="input" type="date" [max]="today" formControlName="birthDate" /></app-field>
+      <app-field class="half" label="E-mail (login)" [control]="form.controls.email"><input class="input" type="email" formControlName="email" autocomplete="off" /></app-field>
+      <app-field class="half" label="Telefone" [control]="form.controls.phone"><input class="input" appMask="phone" formControlName="phone" placeholder="(11) 90000-0000" /></app-field>
+
+      <h3>Contrato</h3>
+      <app-field label="Cargo" [control]="form.controls.officeId">
+        <select class="input" formControlName="officeId">
+          <option [ngValue]="null" disabled>Selecione</option>
+          @for (o of officeList(); track o.id) {
+            <option [ngValue]="o.id">{{ o.name }}</option>
+          }
+        </select>
+      </app-field>
+      <app-field class="half" label="Admissão" [control]="form.controls.admissionDate"><input class="input" type="date" [max]="today" formControlName="admissionDate" /></app-field>
+      <app-field class="half" label="Salário (R$)" [control]="form.controls.salary"><input class="input" appMoney formControlName="salary" placeholder="0,00" /></app-field>
+
+      <h3>Endereço</h3>
+      <ng-container formGroupName="address">
+        @let a = form.controls.address.controls;
+        <app-field label="CEP" [control]="a.cep">
+          <span class="cep">
+            <input class="input" appMask="cep" formControlName="cep" placeholder="00000-000" (keydown.enter)="$event.preventDefault(); findCep()" />
+            <button type="button" class="btn" [disabled]="searching()" (click)="findCep()">{{ searching() ? 'Buscando...' : 'Buscar' }}</button>
+          </span>
+        </app-field>
+        <app-field class="wide" label="Rua" [control]="a.street"><input class="input" formControlName="street" /></app-field>
+        <app-field class="third" label="Número" [control]="a.number"><input class="input" formControlName="number" /></app-field>
+        <app-field label="Bairro" [control]="a.neighborhood"><input class="input" formControlName="neighborhood" /></app-field>
+        <app-field class="wide" label="Cidade" [control]="a.city"><input class="input" formControlName="city" /></app-field>
+        <app-field class="third" label="UF" [control]="a.state"><input class="input" formControlName="state" maxlength="2" /></app-field>
+      </ng-container>
+    </form>
+    <footer>
+      @if (e !== 'new') {
+        <button class="btn danger" (click)="askRemovePerson(e)">Remover</button>
+        <button class="btn" (click)="askReset(e)"><app-icon name="key" />Redefinir senha</button>
+      } @else {
+        <button class="btn quiet" (click)="modal.close()">Cancelar</button>
+      }
+      <button form="person-form" class="btn primary" [disabled]="busy()">{{ busy() ? 'Salvando...' : 'Salvar' }}</button>
+    </footer>
+  </app-modal>
+}
+
+@if (office(); as o) {
+  <app-modal #modal [heading]="o === 'new' ? 'Novo cargo' : 'Editar cargo'" (closed)="office.set(null)">
+    <form id="office-form" (submit)="$event.preventDefault(); saveOffice()">
+      <app-field label="Nome do cargo" [control]="officeName"><input class="input" [formControl]="officeName" /></app-field>
+      <fieldset>
+        <legend>O que este cargo pode fazer</legend>
+        @for (p of permissions; track p.id) {
+          <label class="check">
+            <input type="checkbox" [checked]="granted().includes(p.id)" [disabled]="!session.can(p.id)" (change)="grant(p.id)" />
+            <span>{{ p.name }}<small class="muted">{{ p.detail }}</small></span>
+          </label>
+        }
+      </fieldset>
+    </form>
+    <footer>
+      @if (o !== 'new') {
+        <button class="btn danger" (click)="askRemoveOffice(o)">Excluir</button>
+      }
+      <button class="btn quiet" (click)="modal.close()">Cancelar</button>
+      <button form="office-form" class="btn primary" [disabled]="busy()">Salvar cargo</button>
+    </footer>
+  </app-modal>
+}
+@if (question(); as q) {
+  <app-confirm [heading]="q.heading" [text]="q.text" [action]="q.action" (confirmed)="answer(q)" (closed)="question.set(null)" />
+}

@@ -1,0 +1,123 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Clientes</h1>
+    <button class="btn primary" (click)="open('new')"><app-icon name="user-plus" />Novo cliente</button>
+  </div>
+  <div class="search">
+    <app-icon name="search" />
+    <input #q class="input" aria-label="Buscar cliente" placeholder="Nome ou CPF" [value]="text()" (input)="search(q.value)" />
+  </div>
+
+  <div class="panel">
+    @if (data(); as d) {
+      @if (d.items.length) {
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Cliente</th><th class="right">Total comprado</th><th>CPF</th><th>Nível</th><th>Telefone</th><th class="right">Compras</th><th>Última compra</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of d.items; track c.id) {
+              <tr class="link" (click)="selected.set(c.id)">
+                <td><button class="row-link">{{ c.name }}</button></td>
+                <td class="right num main">{{ c.totalSpent | brl }}</td>
+                <td class="num">{{ c.cpf | mask: 'cpf' }}</td>
+                <td><span class="badge tier" [class]="c.tier">{{ tiers[c.tier] }}</span></td>
+                <td class="wide-only num">{{ c.phone | mask: 'phone' }}</td>
+                <td class="wide-only right num">{{ c.purchases }}</td>
+                <td class="wide-only num">{{ c.lastPurchase | when: 'date' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="empty">
+          <app-icon name="users" [size]="34" />
+          <strong>{{ text() ? 'Nenhum cliente encontrado' : 'Nenhum cliente ainda' }}</strong>
+          {{ text() ? 'Confira o nome ou busque pelo CPF.' : 'Cadastre o primeiro para acompanhar as compras dele.' }}
+        </div>
+      }
+    } @else if (resource.error()) {
+      <div class="empty"><app-icon name="error" [size]="30" /><strong>Os clientes não carregaram</strong>{{ message() }}</div>
+    } @else {
+      <div class="skeleton" style="height: 420px"></div>
+    }
+  </div>
+  <app-pager [(page)]="page" [total]="data()?.total ?? 0" [size]="size" />
+</div>
+
+@if (selected() && details.hasValue()) {
+  @let d = details.value();
+  @let c = d.customer;
+  <app-modal [heading]="c.name" kind="side" (closed)="close()">
+    <div class="card">
+      <span class="row"><span class="badge tier" [class]="c.tier">{{ tiers[c.tier] }}</span></span>
+      <span class="spent num">{{ c.totalSpent | brl }}</span>
+      <span class="soft">em {{ c.purchases }} {{ c.purchases === 1 ? 'compra' : 'compras' }}</span>
+      <app-tape [value]="c.totalSpent" [max]="d.nextTierAt ?? c.totalSpent" label="Progresso até o próximo nível" />
+      <span class="soft">
+        @if (d.nextTierAt) {
+          Faltam {{ d.nextTierAt - c.totalSpent | brl }} para o próximo nível
+        } @else {
+          Já está no nível mais alto
+        }
+      </span>
+    </div>
+    <dl class="facts">
+      <div><dt>CPF</dt><dd class="num">{{ c.cpf | mask: 'cpf' }}</dd></div>
+      <div><dt>Telefone</dt><dd class="num">{{ (c.phone | mask: 'phone') || 'Não informado' }}</dd></div>
+      <div><dt>E-mail</dt><dd>{{ c.email ?? 'Não informado' }}</dd></div>
+      <div><dt>Cliente desde</dt><dd class="num">{{ c.createdAt | when: 'date' }}</dd></div>
+    </dl>
+    <h3>Últimas compras</h3>
+    <ul class="sales">
+      @for (s of d.lastSales; track s.id) {
+        <li>
+          <span class="truncate">
+            {{ s.items[0].description }}{{ s.items.length > 1 ? ' e mais ' + (s.items.length - 1) : '' }}
+            <small class="muted num">{{ s.moment | when: 'date' }}</small>
+          </span>
+          <strong class="num" [class.void]="s.status === 'CANCELLED'">{{ s.total | brl }}</strong>
+        </li>
+      } @empty {
+        <li class="muted">Ainda não comprou.</li>
+      }
+    </ul>
+    <footer>
+      <button class="btn danger" (click)="removing.set(c)"><app-icon name="trash" />Excluir</button>
+      <button class="btn primary" (click)="open(c)"><app-icon name="edit" />Editar</button>
+    </footer>
+  </app-modal>
+}
+
+@if (editing(); as e) {
+  <app-modal #modal [heading]="e === 'new' ? 'Novo cliente' : 'Editar cliente'" (closed)="close()">
+    <form id="customer-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()">
+      <app-field label="Nome completo" [control]="form.controls.name">
+        <input class="input" formControlName="name" autocomplete="off" />
+      </app-field>
+      <app-field class="half" label="CPF" [control]="form.controls.cpf">
+        <input class="input" appMask="cpf" formControlName="cpf" placeholder="000.000.000-00" />
+      </app-field>
+      <app-field class="half" label="Telefone (opcional)" [control]="form.controls.phone">
+        <input class="input" appMask="phone" formControlName="phone" placeholder="(11) 90000-0000" />
+      </app-field>
+      <app-field label="E-mail (opcional)" [control]="form.controls.email">
+        <input class="input" type="email" formControlName="email" autocomplete="off" />
+      </app-field>
+    </form>
+    <footer>
+      <button type="button" class="btn quiet" (click)="modal.close()">Cancelar</button>
+      <button form="customer-form" class="btn primary" [disabled]="busy()">{{ busy() ? 'Salvando...' : 'Salvar cliente' }}</button>
+    </footer>
+  </app-modal>
+}
+@if (removing(); as c) {
+  <app-confirm
+    [heading]="'Excluir ' + c.name + '?'"
+    text="O cadastro é apagado. As vendas continuam no histórico, com o nome do cliente."
+    (confirmed)="remove(c)"
+    (closed)="removing.set(null)"
+  />
+}

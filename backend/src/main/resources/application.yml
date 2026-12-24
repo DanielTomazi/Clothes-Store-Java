@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: unisales-api
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/unisales}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+
+app:
+  admin-password: ${ADMIN_PASSWORD:admin}
+  demo-data: ${APP_DEMO_DATA:true}

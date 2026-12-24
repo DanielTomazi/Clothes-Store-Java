@@ -1,0 +1,19 @@
+# Java
+target/
+backend/data/
+
+# Angular
+node_modules/
+dist/
+.angular/
+
+# Editores e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Ambiente e logs
+.env
+*.log

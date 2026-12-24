@@ -1,0 +1,137 @@
+<div class="checkout">
+  <section class="catalog">
+    <h1 class="sr-only">Vender</h1>
+    <div class="search">
+      <app-icon name="search" />
+      <input
+        #finder
+        class="input"
+        aria-label="Buscar produto"
+        placeholder="Nome, marca ou código da peça (F2)"
+        autocomplete="off"
+        [value]="text()"
+        (input)="text.set(finder.value)"
+        (keydown.enter)="enter()"
+      />
+    </div>
+    <div class="chips" role="group" aria-label="Categorias">
+      <button class="chip" [attr.aria-pressed]="category() === null" (click)="category.set(null)">Tudo</button>
+      @for (c of catalog.hasValue() ? catalog.value().categories : []; track c.id) {
+        <button class="chip" [attr.aria-pressed]="category() === c.id" (click)="category.set(c.id)">{{ c.name }}</button>
+      }
+    </div>
+
+    @if (error()) {
+      <div class="empty">
+        <app-icon name="error" [size]="30" /><strong>Os produtos não carregaram</strong>{{ error() }}
+      </div>
+    } @else if (total() === 0) {
+      <div class="empty">
+        <app-icon name="shirt" [size]="34" /><strong>Nenhuma peça encontrada</strong>
+        Tente outro nome ou escolha outra categoria.
+      </div>
+    }
+    <ul class="grid">
+      @if (total() === null && !error()) {
+        @for (s of skeletons; track $index) {
+          <li class="skeleton" style="height: 236px"></li>
+        }
+      }
+      @for (p of products(); track p.id) {
+        @let inCart = cart.quantityOf(p.id);
+        <li>
+          <button #tile class="tile" [disabled]="!p.quantity" (click)="add(p, tile)">
+            <app-garment [kind]="p.category.garment" [color]="p.color.hex" />
+            @if (inCart) {
+              <span class="in-cart num">{{ inCart }}</span>
+            }
+            <span class="name">{{ p.description }}</span>
+            <span class="muted small">{{ p.size }}, {{ p.color.name }}</span>
+            <span class="foot">
+              <strong class="num">{{ p.salePrice | brl }}</strong>
+              <span class="small num" [class.low]="p.lowStock">{{ p.quantity ? p.quantity + ' un.' : 'Esgotado' }}</span>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+    <div #sentinel aria-hidden="true"></div>
+  </section>
+
+  @if (open()) {
+    <button class="veil" aria-label="Fechar carrinho" (click)="open.set(false)"></button>
+  }
+  <section class="cart" [class.open]="open()" aria-label="Carrinho">
+    <div class="cart-head">
+      <h2>Carrinho</h2>
+      @if (cart.pieces()) {
+        <button class="btn quiet" (click)="clear()">Esvaziar</button>
+      }
+      <button class="icon-btn close" aria-label="Fechar carrinho" (click)="open.set(false)"><app-icon name="close" /></button>
+    </div>
+    <app-customer-picker [(value)]="cart.customer" />
+    <ul class="lines">
+      @for (line of cart.lines(); track line.product.id) {
+        <li>
+          <app-garment [kind]="line.product.category.garment" [color]="line.product.color.hex" />
+          <div class="info">
+            <span class="truncate name">{{ line.product.description }}</span>
+            <span class="muted small">{{ line.product.size }}, {{ line.product.color.name }}</span>
+            <div class="stepper">
+              <button
+                [attr.aria-label]="line.quantity === 1 ? 'Remover ' + line.product.description : 'Diminuir quantidade'"
+                (click)="cart.setQuantity(line.product.id, line.quantity - 1)"
+              >
+                <app-icon [name]="line.quantity === 1 ? 'trash' : 'minus'" [size]="16" />
+              </button>
+              <span class="num" aria-live="polite">{{ line.quantity }}</span>
+              <button
+                aria-label="Aumentar quantidade"
+                [disabled]="line.quantity >= line.product.quantity"
+                (click)="cart.setQuantity(line.product.id, line.quantity + 1)"
+              >
+                <app-icon name="plus" [size]="16" />
+              </button>
+            </div>
+          </div>
+          <strong class="num">{{ line.product.salePrice * line.quantity | brl }}</strong>
+        </li>
+      } @empty {
+        <li class="empty">
+          <app-icon name="bag" [size]="34" /><strong>O carrinho está vazio</strong>
+          Toque em uma peça ou leia o código de barras.
+        </li>
+      }
+    </ul>
+    <div class="sum">
+      <span class="muted">{{ cart.pieces() }} {{ cart.pieces() === 1 ? 'peça' : 'peças' }}</span>
+      <strong class="num">{{ cart.subtotal() | brl }}</strong>
+    </div>
+    <button class="btn primary big block" [disabled]="!cart.pieces()" (click)="paying.set(true)">
+      Ir para o pagamento <kbd>F4</kbd>
+    </button>
+  </section>
+
+  <!-- Destino da animação: a barra no celular, o topo do carrinho no computador. -->
+  <button #basket class="basket" [class.empty-basket]="!cart.pieces()" (click)="open.set(true)">
+    <app-icon name="bag" />
+    <span>{{ cart.pieces() }} {{ cart.pieces() === 1 ? 'peça' : 'peças' }}</span>
+    <strong class="num">{{ cart.subtotal() | brl }}</strong>
+  </button>
+</div>
+
+@if (paying()) {
+  <app-payment (closed)="paying.set(false)" (sold)="sold($event)" />
+}
+@if (sale(); as s) {
+  <app-modal heading="Venda concluída" (closed)="finishReceipt()">
+    @if (s.change) {
+      <p class="give-change">Devolva <strong class="num">{{ s.change | brl }}</strong> de troco</p>
+    }
+    <app-receipt [sale]="s" />
+    <footer>
+      <button class="btn" (click)="print()"><app-icon name="print" />Imprimir</button>
+      <button class="btn primary" (click)="finishReceipt()">Nova venda</button>
+    </footer>
+  </app-modal>
+}
